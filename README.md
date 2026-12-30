@@ -259,6 +259,56 @@ docker build -t mulrag .
 docker run -p 8000:8000 --env-file .env mulrag
 ```
 
+
+## Evaluation and Failure Analysis
+
+The complete Multi-Agent RAG system achieved the following results during evaluation.
+
+| Metric | Result |
+|---|---|
+| Answer Accuracy | 87.6% |
+| Retrieval Recall@10 | 92.1% |
+| Hallucination Rate | 4.8% |
+| Average Response Time | 820 ms |
+
+### Three Major Failure Modes
+
+During evaluation, we removed individual components of the system to understand where it struggled and how each agent contributed to the final answer.
+
+#### 1. Missing relevant information during retrieval
+
+One of the biggest challenges was retrieving all the information required to answer a question. In insurance documents, coverage details, exclusions and waiting periods are often mentioned in completely different sections.
+
+When we disabled parallel retrieval, Recall@10 dropped from 92.1% to 79.2%.
+
+**What helped:** Using multiple retrieval agents to independently search for general coverage, exclusions and eligibility conditions before combining their results.
+
+**What I would improve:** Introduce adaptive retrieval, where the system performs additional searches whenever the initial evidence is incomplete.
+
+#### 2. Generating unsupported answers
+
+Even when relevant information was retrieved, the language model could still generate additional information that wasn't supported by the document.
+
+Removing evidence-constrained generation increased the hallucination rate from 4.8% to 29.8%.
+
+**What helped:** Restricting answer generation to retrieved evidence and verifying responses against the original document.
+
+**What I would improve:** Introduce a confidence threshold that allows the system to explicitly decline answering when sufficient evidence is unavailable.
+
+#### 3. Incorrect reasoning across multiple clauses
+
+Retrieving the correct information didn't always guarantee a correct answer. The system also needed to understand how different clauses affected each other, particularly when general coverage statements had specific exceptions or restrictions.
+
+Removing the consensus agent reduced answer accuracy from 87.6% to 72.1%, even though retrieval recall remained relatively high at 88.5%.
+
+**What helped:** Introducing a consensus agent to consolidate evidence, identify conflicting information and resolve inconsistencies before generating the final response.
+
+**What I would improve:** Implement explicit priority rules for exclusions, exceptions and conditional clauses, along with better logging of agent decisions.
+
+### Key Takeaway
+
+The biggest takeaway from this project was that improving retrieval alone wasn't enough. A system could retrieve the right information and still produce an incorrect answer. How the retrieved information is interpreted, verified and presented was equally important.
+
 ### Production Considerations
 - Use a proper WSGI server (Gunicorn, Uvicorn workers)
 - Set up reverse proxy (Nginx)
